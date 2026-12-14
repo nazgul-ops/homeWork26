@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) {
@@ -230,6 +231,150 @@ public class Main {
         System.out.println("\nAll actors and their roles (sorted by name, no duplicates):");
         for (String name : sortedNames) {
             System.out.println("- " + name + ": " + actorToRoles.get(name));
+        }
+    }
+
+    public static void runMenu(List<Movie> initialMovies, String defaultPath) {
+        Scanner scanner = new Scanner(System.in);
+        List<Movie> movies = new ArrayList<>(initialMovies);
+
+        while (true) {
+            System.out.println("\n=== MOVIE CATALOG MENU ===");
+            System.out.println("1. Load / reload movies from JSON file");
+            System.out.println("2. Show all movies");
+            System.out.println("3. Search movies by title");
+            System.out.println("4. Sort all movies");
+            System.out.println("5. Search movies by actor");
+            System.out.println("6. Search movies by director");
+            System.out.println("7. Search movies by year");
+            System.out.println("8. Show movie roles for an actor");
+            System.out.println("9. Show all actors and roles (sorted, no duplicates)");
+            System.out.println("10. Search by actor and sort found selection");
+            System.out.println("0. Exit");
+            System.out.print("Choose option: ");
+
+            String choice = scanner.nextLine().trim();
+            if ("0".equals(choice)) {
+                System.out.println("Bye!");
+                break;
+            }
+
+            switch (choice) {
+                case "1":
+                    System.out.print("Enter JSON path (or press Enter for '" + defaultPath + "'): ");
+                    String inputPath = scanner.nextLine().trim();
+                    String targetPath = inputPath.isEmpty() ? defaultPath : inputPath;
+                    List<Movie> loaded = loadMovies(targetPath);
+                    if (!loaded.isEmpty()) {
+                        movies = loaded;
+                        System.out.println("Loaded movies: " + movies.size());
+                    } else {
+                        System.out.println("No movies loaded or file not found.");
+                    }
+                    break;
+
+                case "2":
+                    printMovies(movies, "All movies:");
+                    break;
+
+                case "3":
+                    System.out.print("Enter title query: ");
+                    String titleQuery = scanner.nextLine();
+                    List<Movie> byTitle = searchByTitle(movies, titleQuery);
+                    printMovies(byTitle, "Search result by title:");
+                    break;
+
+                case "4":
+                    System.out.print("Sort by (year / title / director): ");
+                    String field = scanner.nextLine().trim();
+                    System.out.print("Order (asc / desc): ");
+                    boolean asc = !"desc".equalsIgnoreCase(scanner.nextLine().trim());
+                    List<Movie> sortedAll = sortMovies(movies, field, asc);
+                    printMovies(sortedAll, "Sorted all movies (" + field + ", " + (asc ? "asc" : "desc") + "):");
+                    break;
+
+                case "5":
+                    System.out.print("Enter actor name: ");
+                    String actorName = scanner.nextLine();
+                    Map<String, List<Movie>> actorMap = buildActorMoviesMap(movies);
+                    printMovies(findMoviesByActor(actorMap, actorName), "Movies with actor '" + actorName + "':");
+                    break;
+
+                case "6":
+                    System.out.print("Enter director name: ");
+                    String directorName = scanner.nextLine();
+                    Map<String, List<Movie>> directorMap = buildDirectorMoviesMap(movies);
+                    printMovies(findMoviesByDirector(directorMap, directorName), "Movies by director '" + directorName + "':");
+                    break;
+
+                case "7":
+                    System.out.print("Enter year: ");
+                    try {
+                        int year = Integer.parseInt(scanner.nextLine().trim());
+                        Map<Integer, List<Movie>> yearMap = buildYearMoviesMap(movies);
+                        printMovies(findMoviesByYear(yearMap, year), "Movies from year " + year + ":");
+                    } catch (NumberFormatException e) {
+                        System.out.println("Please enter a valid number for year.");
+                    }
+                    break;
+
+                case "8":
+                    System.out.print("Enter actor name: ");
+                    String roleActor = scanner.nextLine();
+                    printActorRolesInMovies(movies, roleActor);
+                    break;
+
+                case "9":
+                    printAllActorsWithRolesSorted(movies);
+                    break;
+
+                case "10":
+                    System.out.print("Enter actor name: ");
+                    String selActor = scanner.nextLine();
+                    Map<String, List<Movie>> selMap = buildActorMoviesMap(movies);
+                    List<Movie> selection = findMoviesByActor(selMap, selActor);
+                    System.out.print("Sort selection by (year / title / director): ");
+                    String selField = scanner.nextLine().trim();
+                    System.out.print("Order (asc / desc): ");
+                    boolean selAsc = !"desc".equalsIgnoreCase(scanner.nextLine().trim());
+                    List<Movie> sortedSel = sortMovies(selection, selField, selAsc);
+                    printMovies(sortedSel, "Sorted selection for '" + selActor + "':");
+                    break;
+
+                default:
+                    System.out.println("Unknown option, try again.");
+                    break;
+            }
+        }
+    }
+
+    public static List<Movie> loadMovies(String filePath) {
+        Gson gson = new Gson();
+        Path path = Paths.get(filePath);
+        List<Movie> result = new ArrayList<>();
+        try {
+            String read = Files.readString(path);
+            MovieList wrapper = gson.fromJson(read, MovieList.class);
+            if (wrapper != null && wrapper.getMovies() != null) {
+                result = wrapper.getMovies();
+            }
+        } catch (IOException e) {
+            System.out.println("Error reading file: " + e.getMessage());
+        }
+        return result;
+    }
+
+    public static void printMovies(List<Movie> list, String header) {
+        System.out.println("\n" + header);
+        if (list == null || list.isEmpty()) {
+            System.out.println("Nothing found.");
+            return;
+        }
+        for (Movie movie : list) {
+            String directorName = (movie.getDirector() != null && movie.getDirector().getFullName() != null)
+                    ? movie.getDirector().getFullName()
+                    : "Unknown";
+            System.out.println("- " + movie.getName() + " (" + movie.getYear() + ") - " + directorName);
         }
     }
 
