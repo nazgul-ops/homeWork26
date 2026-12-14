@@ -9,6 +9,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 
 public class Main {
     public static void main(String[] args) {
@@ -53,6 +57,20 @@ public class Main {
         for (Movie movie : byTitleDesc) {
             System.out.println(movie.getName());
         }
+
+        Map<String, List<Movie>> actorMap = buildActorMoviesMap(movies);
+        Map<String, List<Movie>> directorMap = buildDirectorMoviesMap(movies);
+        Map<Integer, List<Movie>> yearMap = buildYearMoviesMap(movies);
+
+        List<Movie> actorSelection = findMoviesByActor(actorMap, "martin freeman");
+        List<Movie> sortedSelection = sortMovies(actorSelection, "year", true);
+        System.out.println("\nMovies with Martin Freeman (sorted by year asc):");
+        for (Movie m : sortedSelection) {
+            System.out.println(m.getYear() + " - " + m.getName());
+        }
+
+        printActorRolesInMovies(movies, "martin freeman");
+        printAllActorsWithRolesSorted(movies);
     }
 
     public static List<Movie> searchByTitle(List<Movie> movies, String query) {
@@ -97,6 +115,122 @@ public class Main {
 
         Collections.sort(sorted, comparator);
         return sorted;
+    }
+
+    public static Map<String, List<Movie>> buildActorMoviesMap(List<Movie> movies) {
+        Map<String, List<Movie>> map = new HashMap<>();
+        for (Movie movie : movies) {
+            if (movie.getCast() == null) {
+                continue;
+            }
+            for (Actor actor : movie.getCast()) {
+                if (actor.getFullName() == null) {
+                    continue;
+                }
+                String key = actor.getFullName().toLowerCase();
+                if (!map.containsKey(key)) {
+                    map.put(key, new ArrayList<>());
+                }
+                map.get(key).add(movie);
+            }
+        }
+        return map;
+    }
+
+    public static Map<String, List<Movie>> buildDirectorMoviesMap(List<Movie> movies) {
+        Map<String, List<Movie>> map = new HashMap<>();
+        for (Movie movie : movies) {
+            if (movie.getDirector() == null || movie.getDirector().getFullName() == null) {
+                continue;
+            }
+            String key = movie.getDirector().getFullName().toLowerCase();
+            if (!map.containsKey(key)) {
+                map.put(key, new ArrayList<>());
+            }
+            map.get(key).add(movie);
+        }
+        return map;
+    }
+
+    public static Map<Integer, List<Movie>> buildYearMoviesMap(List<Movie> movies) {
+        Map<Integer, List<Movie>> map = new HashMap<>();
+        for (Movie movie : movies) {
+            int year = movie.getYear();
+            if (!map.containsKey(year)) {
+                map.put(year, new ArrayList<>());
+            }
+            map.get(year).add(movie);
+        }
+        return map;
+    }
+
+    public static List<Movie> findMoviesByActor(Map<String, List<Movie>> actorMap, String actorName) {
+        if (actorName == null) {
+            return new ArrayList<>();
+        }
+        List<Movie> found = actorMap.get(actorName.trim().toLowerCase());
+        return found != null ? found : new ArrayList<>();
+    }
+
+    public static List<Movie> findMoviesByDirector(Map<String, List<Movie>> directorMap, String directorName) {
+        if (directorName == null) {
+            return new ArrayList<>();
+        }
+        List<Movie> found = directorMap.get(directorName.trim().toLowerCase());
+        return found != null ? found : new ArrayList<>();
+    }
+
+    public static List<Movie> findMoviesByYear(Map<Integer, List<Movie>> yearMap, int year) {
+        List<Movie> found = yearMap.get(year);
+        return found != null ? found : new ArrayList<>();
+    }
+
+    public static void printActorRolesInMovies(List<Movie> movies, String actorName) {
+        if (actorName == null || actorName.trim().isEmpty()) {
+            return;
+        }
+        String target = actorName.trim().toLowerCase();
+        System.out.println("\nRoles for '" + actorName + "':");
+        for (Movie movie : movies) {
+            if (movie.getCast() == null) {
+                continue;
+            }
+            for (Actor actor : movie.getCast()) {
+                if (actor.getFullName() != null && actor.getFullName().toLowerCase().equals(target)) {
+                    System.out.println("- " + movie.getName() + " (" + movie.getYear() + "): role = " + actor.getRole());
+                }
+            }
+        }
+    }
+
+    public static void printAllActorsWithRolesSorted(List<Movie> movies) {
+        Map<String, Set<String>> actorToRoles = new HashMap<>();
+
+        for (Movie movie : movies) {
+            if (movie.getCast() == null) {
+                continue;
+            }
+            for (Actor actor : movie.getCast()) {
+                if (actor.getFullName() == null) {
+                    continue;
+                }
+                String name = actor.getFullName();
+                if (!actorToRoles.containsKey(name)) {
+                    actorToRoles.put(name, new HashSet<>());
+                }
+                if (actor.getRole() != null) {
+                    actorToRoles.get(name).add(actor.getRole());
+                }
+            }
+        }
+
+        List<String> sortedNames = new ArrayList<>(actorToRoles.keySet());
+        Collections.sort(sortedNames, String.CASE_INSENSITIVE_ORDER);
+
+        System.out.println("\nAll actors and their roles (sorted by name, no duplicates):");
+        for (String name : sortedNames) {
+            System.out.println("- " + name + ": " + actorToRoles.get(name));
+        }
     }
 
 }
